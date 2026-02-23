@@ -12,6 +12,7 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import DashboardPage from "./pages/DashboardPage";
 import ProfilePage from "./pages/ProfilePage";
 import NotFound from "./pages/NotFound";
+import SharedDocumentPage from "./pages/SharedDocumentPage";
 
 const queryClient = new QueryClient();
 
@@ -33,6 +34,8 @@ const App = () => (
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/shared/:token" element={<SharedDocumentPage />} />
+            <Route path="/share/:documentId" element={<SharedDocumentPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
