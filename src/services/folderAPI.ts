@@ -9,6 +9,12 @@ interface Folder {
   isPinned: boolean;
   isDeleted: boolean;
   deletedAt: string | null;
+  // Password protection
+  isPasswordProtected: boolean;
+  // Permission levels: 'owner', 'edit', 'view', 'no-access'
+  permissions: string;
+  // Sort order for drag & drop
+  sortOrder: number;
   createdAt: string;
   updatedAt: string;
   children?: Folder[];
@@ -116,6 +122,58 @@ export const folderAPI = {
   // Permanently delete folder
   permanentDeleteFolder: async (id: string): Promise<void> => {
     await fetchWithAuth(`${API_URL}/${id}/permanent`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Set password protection on folder
+  setPassword: async (id: string, password: string, isProtected: boolean): Promise<Folder> => {
+    return fetchWithAuth(`${API_URL}/${id}/password`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password, isPasswordProtected: isProtected }),
+    });
+  },
+
+  // Verify folder password
+  verifyPassword: async (id: string, password: string): Promise<{ valid: boolean }> => {
+    return fetchWithAuth(`${API_URL}/${id}/verify-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+  },
+
+  // Set folder permissions
+  setPermissions: async (id: string, permissions: string): Promise<Folder> => {
+    return fetchWithAuth(`${API_URL}/${id}/permissions`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ permissions }),
+    });
+  },
+
+  // Reorder folders (drag & drop)
+  reorderFolders: async (folderIds: string[]): Promise<void> => {
+    await fetchWithAuth(`${API_URL}/reorder`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folderIds }),
+    });
+  },
+
+  // Share folder with another user
+  shareFolder: async (id: string, email: string, permission: 'view' | 'edit'): Promise<Folder> => {
+    return fetchWithAuth(`${API_URL}/${id}/share`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, permission }),
+    });
+  },
+
+  // Remove user access from folder
+  removeShare: async (id: string, userId: string): Promise<Folder> => {
+    return fetchWithAuth(`${API_URL}/${id}/share/${userId}`, {
       method: 'DELETE',
     });
   },

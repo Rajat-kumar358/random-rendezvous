@@ -33,6 +33,42 @@ const folderSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  // Password protection for folder
+  isPasswordProtected: {
+    type: Boolean,
+    default: false,
+  },
+  passwordHash: {
+    type: String,
+    default: null,
+  },
+  // Permission levels: 'owner', 'edit', 'view', 'no-access'
+  permissions: {
+    type: String,
+    enum: ['owner', 'edit', 'view', 'no-access'],
+    default: 'owner',
+  },
+  // For shared folders - list of users with access
+  sharedWith: [{
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    permission: {
+      type: String,
+      enum: ['edit', 'view'],
+      default: 'view',
+    },
+    addedAt: {
+      type: Date,
+      default: Date.now,
+    },
+  }],
+  // Sort order for drag & drop
+  sortOrder: {
+    type: Number,
+    default: 0,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

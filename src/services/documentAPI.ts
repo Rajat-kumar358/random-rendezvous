@@ -19,6 +19,8 @@ interface Document {
   isFavorite: boolean;
   isDeleted: boolean;
   version: number;
+  // Sort order for drag & drop
+  sortOrder: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -262,6 +264,15 @@ export const documentAPI = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password }),
+    });
+  },
+
+  // Reorder documents (drag & drop)
+  reorderDocuments: async (documentIds: string[], folderId?: string | null): Promise<void> => {
+    return fetchWithAuth(`${DOCS_URL}/reorder`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ documentIds, folderId }),
     });
   },
 };

@@ -768,3 +768,31 @@ export const verifyDocumentPassword = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+// @desc    Reorder documents (drag & drop)
+// @route   PUT /api/documents/reorder
+// @access  Private
+export const reorderDocuments = async (req, res) => {
+  try {
+    const { documentIds, folderId } = req.body;
+
+    if (!documentIds || !Array.isArray(documentIds)) {
+      return res.status(400).json({ message: 'Document IDs required' });
+    }
+
+    const userId = req.user._id;
+
+    // Update sort order for each document
+    for (let i = 0; i < documentIds.length; i++) {
+      await Document.findOneAndUpdate(
+        { _id: documentIds[i], userId },
+        { sortOrder: i }
+      );
+    }
+
+    res.json({ message: 'Documents reordered' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};

@@ -109,6 +109,11 @@ const documentSchema = new mongoose.Schema({
     type: String,
     default: null,
   },
+  // Sort order for drag & drop
+  sortOrder: {
+    type: Number,
+    default: 0,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

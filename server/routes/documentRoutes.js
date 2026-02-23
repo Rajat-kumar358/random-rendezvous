@@ -24,6 +24,7 @@ import {
   generateQRCode,
   setDocumentPassword,
   verifyDocumentPassword,
+  reorderDocuments,
 } from '../controllers/documentController.js';
 import {
   importFromUrl,
@@ -118,6 +119,9 @@ router.delete('/:id/permanent', permanentDeleteDocument);
 
 // Bulk operations
 router.post('/bulk', bulkOperation);
+
+// Reorder documents (drag & drop)
+router.put('/reorder', reorderDocuments);
 
 // Cloud import routes
 router.post('/import-url', importFromUrl);

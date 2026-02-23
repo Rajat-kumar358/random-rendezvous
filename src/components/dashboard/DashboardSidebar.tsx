@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Shield, FolderOpen, Star, Trash2, Clock, FileText, Plus,
-  ChevronDown, ChevronRight, Home, Settings, LogOut, FolderPlus, X, User, FolderInput
+  ChevronDown, ChevronRight, Home, Settings, LogOut, FolderPlus, X, User, FolderInput, Lock, Users, MoreVertical, GripVertical
 } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useNavigate } from "react-router-dom";
@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { folderAPI, type Folder } from "@/services/folderAPI";
 import { getAuthToken, removeAuthToken } from "@/services/api";
+import FolderPasswordModal from "./FolderPasswordModal";
+import FolderPermissionModal from "./FolderPermissionModal";
 
 interface SidebarProps {
   activeFolder: string;
@@ -24,6 +26,16 @@ const DashboardSidebar = ({ activeFolder, onFolderChange }: SidebarProps) => {
   const [newFolderName, setNewFolderName] = useState("");
   const [storageUsed, setStorageUsed] = useState(0);
   const [storageLimit] = useState(5 * 1024 * 1024 * 1024); // 5GB
+  
+  // Modal states
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [showPermissionModal, setShowPermissionModal] = useState(false);
+  const [selectedFolder, setSelectedFolder] = useState<Folder | null>(null);
+  const [menuOpen, setMenuOpen] = useState<string | null>(null);
+  
+  // Drag and drop states
+  const [draggedFolder, setDraggedFolder] = useState<Folder | null>(null);
+  const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
 
   // Load folders from API
   useEffect(() => {
@@ -34,12 +46,87 @@ const DashboardSidebar = ({ activeFolder, onFolderChange }: SidebarProps) => {
     try {
       setLoading(true);
       const response = await folderAPI.getFolders();
-      setFolders(response);
+      // Sort by sortOrder if available
+      const sorted = [...response].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+      setFolders(sorted);
     } catch (err) {
       console.error("Failed to load folders:", err);
     } finally {
       setLoading(false);
     }
+  };
+
+  // Handle drag start
+  const handleDragStart = (e: React.DragEvent, folder: Folder) => {
+    setDraggedFolder(folder);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', folder._id);
+  };
+
+  // Handle drag over
+  const handleDragOver = (e: React.DragEvent, folderId: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (draggedFolder && draggedFolder._id !== folderId) {
+      setDragOverFolder(folderId);
+    }
+  };
+
+  // Handle drag leave
+  const handleDragLeave = () => {
+    setDragOverFolder(null);
+  };
+
+  // Handle drop
+  const handleDrop = async (e: React.DragEvent, targetFolder: Folder) => {
+    e.preventDefault();
+    setDragOverFolder(null);
+    
+    if (!draggedFolder || draggedFolder._id === targetFolder._id) {
+      setDraggedFolder(null);
+      return;
+    }
+
+    // Reorder folders
+    const draggedId = draggedFolder._id;
+    const targetId = targetFolder._id;
+    
+    // Create new array with reordered items
+    const newFolders = [...folders];
+    const draggedIndex = newFolders.findIndex(f => f._id === draggedId);
+    const targetIndex = newFolders.findIndex(f => f._id === targetId);
+    
+    if (draggedIndex === -1 || targetIndex === -1) {
+      setDraggedFolder(null);
+      return;
+    }
+
+    // Remove dragged item and insert at target position
+    const [removed] = newFolders.splice(draggedIndex, 1);
+    newFolders.splice(targetIndex, 0, removed);
+    
+    // Update local state immediately
+    setFolders(newFolders);
+    
+    // Save new order to server
+    try {
+      const folderIds = newFolders.map(f => f._id);
+      await folderAPI.reorderFolders(folderIds);
+      toast.success("Folder order saved");
+    } catch (err) {
+      console.error("Failed to save folder order:", err);
+      toast.error("Failed to save order");
+      // Reload folders on error
+      await loadFolders();
+    }
+    
+    setDraggedFolder(null);
+  };
+
+  // Handle drag end
+  const handleDragEnd = () => {
+    setDraggedFolder(null);
+    setDragOverFolder(null);
   };
 
   // Create new folder
@@ -111,13 +198,22 @@ const DashboardSidebar = ({ activeFolder, onFolderChange }: SidebarProps) => {
                 folders.map((folder) => (
                   <div
                     key={folder._id}
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, folder)}
+                    onDragOver={(e) => handleDragOver(e, folder._id)}
+                    onDragLeave={handleDragLeave}
+                    onDrop={(e) => handleDrop(e, folder)}
+                    onDragEnd={handleDragEnd}
                     className={cn(
-                      "group flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors",
+                      "group flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors cursor-move",
                       activeFolder === folder._id
                         ? "bg-accent/10 text-accent font-medium"
-                        : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                      dragOverFolder === folder._id && "border-2 border-dashed border-accent",
+                      draggedFolder?._id === folder._id && "opacity-50"
                     )}
                   >
+                    <GripVertical className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 cursor-grab" />
                     <button
                       onClick={() => onFolderChange(folder._id)}
                       className="flex items-center gap-2 flex-1"
@@ -125,50 +221,118 @@ const DashboardSidebar = ({ activeFolder, onFolderChange }: SidebarProps) => {
                       <FolderOpen className="w-4 h-4" style={{ color: folder.color }} />
                       <span className="truncate">{folder.name}</span>
                       {folder.isPinned && <Star className="w-3 h-3 text-accent flex-shrink-0" />}
+                      {folder.isPasswordProtected && <Lock className="w-3 h-3 text-muted-foreground flex-shrink-0" />}
                     </button>
-                    <button
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        if (confirm(`Delete "${folder.name}"? It will go to trash.`)) {
-                          try {
-                            await folderAPI.deleteFolder(folder._id);
-                            toast.success("Folder moved to trash");
-                            await loadFolders();
-                          } catch (err) {
-                            toast.error("Failed to delete folder");
-                          }
-                        }
-                      }}
-                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-destructive/10 rounded transition-all"
-                      title="Delete folder"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                    </button>
+                    
+                    {/* Folder Options Menu */}
+                    <div className="relative">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMenuOpen(menuOpen === folder._id ? null : folder._id);
+                        }}
+                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-secondary rounded transition-all"
+                        title="Folder options"
+                      >
+                        <MoreVertical className="w-3.5 h-3.5 text-muted-foreground" />
+                      </button>
+                      
+                      {/* Dropdown Menu */}
+                      {menuOpen === folder._id && (
+                        <div className="absolute right-0 top-full mt-1 bg-card border border-border rounded-lg shadow-lg py-1 z-50 min-w-[180px]">
+                          <button
+                            onClick={() => {
+                              setSelectedFolder(folder);
+                              setShowPasswordModal(true);
+                              setMenuOpen(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-secondary transition-colors"
+                          >
+                            <Lock className="w-4 h-4" />
+                            {folder.isPasswordProtected ? "Change Password" : "Set Password"}
+                          </button>
+                          {folder.isPasswordProtected && (
+                            <button
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                try {
+                                  await folderAPI.setPassword(folder._id, '', false);
+                                  toast.success("Password removed");
+                                  setFolders(prev => prev.map(f => 
+                                    f._id === folder._id ? { ...f, isPasswordProtected: false } : f
+                                  ));
+                                } catch (err) {
+                                  toast.error("Failed to remove password");
+                                }
+                                setMenuOpen(null);
+                              }}
+                              className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-secondary transition-colors"
+                            >
+                              <Lock className="w-4 h-4" />
+                              Remove Password
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              setSelectedFolder(folder);
+                              setShowPermissionModal(true);
+                              setMenuOpen(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-secondary transition-colors"
+                          >
+                            <Users className="w-4 h-4" />
+                            Permissions
+                          </button>
+                          <hr className="my-1 border-border" />
+                          <button
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              if (confirm(`Delete "${folder.name}"? It will go to trash.`)) {
+                                try {
+                                  await folderAPI.deleteFolder(folder._id);
+                                  toast.success("Folder moved to trash");
+                                  await loadFolders();
+                                } catch (err) {
+                                  toast.error("Failed to delete folder");
+                                }
+                              }
+                              setMenuOpen(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-secondary transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 ))
               )}
 
               {/* New Folder button/input */}
               {showNewFolder ? (
-                <div className="flex items-center gap-1 px-3 py-2">
+                <div className="flex items-center gap-2 px-3 py-2 bg-secondary rounded-lg">
+                  <FolderOpen className="w-4 h-4 text-muted-foreground" />
                   <input
                     type="text"
                     value={newFolderName}
                     onChange={(e) => setNewFolderName(e.target.value)}
-                    placeholder="Folder name"
-                    className="flex-1 px-2 py-1 text-sm border rounded"
+                    placeholder="Enter folder name"
+                    className="flex-1 px-2 py-1 text-sm border rounded bg-background"
                     autoFocus
                     onKeyDown={(e) => e.key === "Enter" && handleCreateFolder()}
                   />
                   <button
                     onClick={handleCreateFolder}
-                    className="p-1 text-accent hover:bg-accent/10 rounded"
+                    disabled={!newFolderName.trim()}
+                    className="px-3 py-1 bg-accent text-accent-foreground text-sm rounded hover:bg-accent/90 disabled:opacity-50"
                   >
-                    <Plus className="w-4 h-4" />
+                    Save
                   </button>
                   <button
                     onClick={() => { setShowNewFolder(false); setNewFolderName(""); }}
-                    className="p-1 text-muted-foreground hover:bg-secondary rounded"
+                    className="p-1 text-muted-foreground hover:bg-background rounded"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -250,6 +414,44 @@ const DashboardSidebar = ({ activeFolder, onFolderChange }: SidebarProps) => {
           Sign Out
         </button>
       </div>
+
+      {/* Folder Password Modal */}
+      {selectedFolder && (
+        <FolderPasswordModal
+          folderId={selectedFolder._id}
+          folderName={selectedFolder.name}
+          isPasswordProtected={selectedFolder.isPasswordProtected || false}
+          isOpen={showPasswordModal}
+          onClose={() => {
+            setShowPasswordModal(false);
+            setSelectedFolder(null);
+          }}
+          onPasswordSet={(isProtected) => {
+            setFolders(prev => prev.map(f => 
+              f._id === selectedFolder._id ? { ...f, isPasswordProtected: isProtected } : f
+            ));
+          }}
+        />
+      )}
+
+      {/* Folder Permission Modal */}
+      {selectedFolder && (
+        <FolderPermissionModal
+          folderId={selectedFolder._id}
+          folderName={selectedFolder.name}
+          currentPermission={selectedFolder.permissions || 'owner'}
+          isOpen={showPermissionModal}
+          onClose={() => {
+            setShowPermissionModal(false);
+            setSelectedFolder(null);
+          }}
+          onPermissionChange={(permission) => {
+            setFolders(prev => prev.map(f => 
+              f._id === selectedFolder._id ? { ...f, permissions: permission } : f
+            ));
+          }}
+        />
+      )}
     </aside>
   );
 };
