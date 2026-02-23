@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import QRCode from 'qrcode';
+import bcrypt from 'bcryptjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -688,6 +689,80 @@ export const generateQRCode = async (req, res) => {
       documentUrl,
       documentName: document.name,
     });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Set password protection on document
+// @route   PUT /api/documents/:id/password
+// @access  Private
+export const setDocumentPassword = async (req, res) => {
+  try {
+    const { password, enable } = req.body;
+
+    const document = await Document.findOne({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
+
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    if (enable === false) {
+      // Remove password protection
+      document.isPasswordProtected = false;
+      document.passwordHash = null;
+    } else if (password) {
+      // Set password
+      const salt = await bcrypt.genSalt(10);
+      document.passwordHash = await bcrypt.hash(password, salt);
+      document.isPasswordProtected = true;
+    }
+
+    await document.save();
+
+    res.json({ 
+      isPasswordProtected: document.isPasswordProtected,
+      message: document.isPasswordProtected ? 'Password protection enabled' : 'Password protection removed'
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Verify document password
+// @route   POST /api/documents/:id/verify-password
+// @access  Private
+export const verifyDocumentPassword = async (req, res) => {
+  try {
+    const { password } = req.body;
+
+    const document = await Document.findOne({
+      _id: req.params.id,
+    });
+
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    if (!document.isPasswordProtected) {
+      return res.status(400).json({ message: 'Document is not password protected' });
+    }
+
+    const isMatch = await bcrypt.compare(password, document.passwordHash);
+    
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Incorrect password' });
+    }
+
+    // Log activity
+    await logActivity(document.userId, 'view', document._id, null, 'Viewed password protected document');
+
+    res.json({ success: true });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: error.message });

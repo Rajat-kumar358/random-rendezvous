@@ -243,6 +243,27 @@ export const documentAPI = {
   }> => {
     return fetchWithAuth(`${DOCS_URL}/${documentId}/qrcode`);
   },
+
+  // Set password protection on document
+  setPassword: async (documentId: string, password: string, enable: boolean = true): Promise<{
+    isPasswordProtected: boolean;
+    message: string;
+  }> => {
+    return fetchWithAuth(`${DOCS_URL}/${documentId}/password`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password, enable }),
+    });
+  },
+
+  // Verify document password
+  verifyPassword: async (documentId: string, password: string): Promise<{ success: boolean }> => {
+    return fetchWithAuth(`${DOCS_URL}/${documentId}/verify-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+  },
 };
 
 // Extend Document interface to include new fields

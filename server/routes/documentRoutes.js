@@ -22,6 +22,8 @@ import {
   getPopularDocuments,
   getDocumentStats,
   generateQRCode,
+  setDocumentPassword,
+  verifyDocumentPassword,
 } from '../controllers/documentController.js';
 import {
   importFromUrl,
@@ -89,6 +91,12 @@ router.get('/:id/download', downloadDocument);
 
 // Generate QR code
 router.get('/:id/qrcode', generateQRCode);
+
+// Set document password
+router.put('/:id/password', setDocumentPassword);
+
+// Verify document password
+router.post('/:id/verify-password', verifyDocumentPassword);
 
 // Update document
 router.put('/:id', updateDocument);

@@ -100,6 +100,15 @@ const documentSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  // Password protection
+  isPasswordProtected: {
+    type: Boolean,
+    default: false,
+  },
+  passwordHash: {
+    type: String,
+    default: null,
+  },
   createdAt: {
     type: Date,
     default: Date.now,
