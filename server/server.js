@@ -16,6 +16,7 @@ import documentRoutes from './routes/documentRoutes.js';
 import folderRoutes from './routes/folderRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import shareRoutes from './routes/shareRoutes.js';
+import commentRoutes from './routes/commentRoutes.js';
 
 // Connect to database
 connectDB();
@@ -35,6 +36,7 @@ app.use('/api/documents', documentRoutes);
 app.use('/api/folders', folderRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/shares', shareRoutes);
+app.use('/api/comments', commentRoutes);
 
 // Default route
 app.get('/', (req, res) => {
