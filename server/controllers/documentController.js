@@ -5,6 +5,7 @@ import ActivityLog from '../models/ActivityLog.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import QRCode from 'qrcode';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -647,6 +648,45 @@ export const getDocumentStats = async (req, res) => {
       totalStorageUsed: stats[0]?.totalSize || 0,
       mostViewed,
       mostDownloaded,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Generate QR code for document
+// @route   GET /api/documents/:id/qrcode
+// @access  Private
+export const generateQRCode = async (req, res) => {
+  try {
+    const document = await Document.findOne({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
+
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    // Get base URL from environment or use default
+    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const documentUrl = `${baseUrl}/dashboard?doc=${document._id}`;
+
+    // Generate QR code as data URL
+    const qrCodeDataUrl = await QRCode.toDataURL(documentUrl, {
+      width: 300,
+      margin: 2,
+      color: {
+        dark: '#000000',
+        light: '#ffffff',
+      },
+    });
+
+    res.json({
+      qrCode: qrCodeDataUrl,
+      documentUrl,
+      documentName: document.name,
     });
   } catch (error) {
     console.error(error);

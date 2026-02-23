@@ -21,6 +21,7 @@ import {
   getExpiringDocuments,
   getPopularDocuments,
   getDocumentStats,
+  generateQRCode,
 } from '../controllers/documentController.js';
 import {
   importFromUrl,
@@ -85,6 +86,9 @@ router.get('/:id/file', getFile);
 
 // Download document
 router.get('/:id/download', downloadDocument);
+
+// Generate QR code
+router.get('/:id/qrcode', generateQRCode);
 
 // Update document
 router.put('/:id', updateDocument);

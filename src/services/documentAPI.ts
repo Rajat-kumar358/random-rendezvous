@@ -234,6 +234,15 @@ export const documentAPI = {
   }> => {
     return fetchWithAuth(`${DOCS_URL}/import-info`);
   },
+
+  // Generate QR code for document
+  generateQRCode: async (documentId: string): Promise<{
+    qrCode: string;
+    documentUrl: string;
+    documentName: string;
+  }> => {
+    return fetchWithAuth(`${DOCS_URL}/${documentId}/qrcode`);
+  },
 };
 
 // Extend Document interface to include new fields
