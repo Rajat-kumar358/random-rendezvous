@@ -1,4 +1,6 @@
-const API_URL = '/api/documents';
+import { API_URL } from '../config';
+
+const DOCS_URL = `${API_URL}/documents`;
 
 interface Document {
   _id: string;
@@ -77,7 +79,7 @@ export const documentAPI = {
     }
 
     const token = getToken();
-    const response = await fetch(`${API_URL}/upload`, {
+    const response = await fetch(`${DOCS_URL}/upload`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -105,17 +107,17 @@ export const documentAPI = {
     if (params.page) queryParams.append('page', String(params.page));
     if (params.limit) queryParams.append('limit', String(params.limit));
 
-    return fetchWithAuth(`${API_URL}?${queryParams}`);
+    return fetchWithAuth(`${DOCS_URL}?${queryParams}`);
   },
 
   // Get single document
   getDocument: async (id: string): Promise<Document> => {
-    return fetchWithAuth(`${API_URL}/${id}`);
+    return fetchWithAuth(`${DOCS_URL}/${id}`);
   },
 
   // Update document
   updateDocument: async (id: string, data: Partial<Document>): Promise<Document> => {
-    return fetchWithAuth(`${API_URL}/${id}`, {
+    return fetchWithAuth(`${DOCS_URL}/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -124,28 +126,28 @@ export const documentAPI = {
 
   // Toggle favorite
   toggleFavorite: async (id: string): Promise<Document> => {
-    return fetchWithAuth(`${API_URL}/${id}/favorite`, {
+    return fetchWithAuth(`${DOCS_URL}/${id}/favorite`, {
       method: 'PUT',
     });
   },
 
   // Delete document (move to trash)
   deleteDocument: async (id: string): Promise<void> => {
-    await fetchWithAuth(`${API_URL}/${id}`, {
+    await fetchWithAuth(`${DOCS_URL}/${id}`, {
       method: 'DELETE',
     });
   },
 
   // Restore document
   restoreDocument: async (id: string): Promise<Document> => {
-    return fetchWithAuth(`${API_URL}/${id}/restore`, {
+    return fetchWithAuth(`${DOCS_URL}/${id}/restore`, {
       method: 'PUT',
     });
   },
 
   // Permanently delete
   permanentDelete: async (id: string): Promise<void> => {
-    await fetchWithAuth(`${API_URL}/${id}/permanent`, {
+    await fetchWithAuth(`${DOCS_URL}/${id}/permanent`, {
       method: 'DELETE',
     });
   },
@@ -153,7 +155,7 @@ export const documentAPI = {
   // Download document
   download: async (id: string): Promise<Blob> => {
     const token = getToken();
-    const response = await fetch(`${API_URL}/${id}/download`, {
+    const response = await fetch(`${DOCS_URL}/${id}/download`, {
       headers: {
         'Authorization': `Bearer ${token}`,
       },
@@ -168,12 +170,12 @@ export const documentAPI = {
 
   // Get preview URL
   getPreviewUrl: async (id: string): Promise<{ url: string; mimeType: string; name: string }> => {
-    return fetchWithAuth(`${API_URL}/${id}/preview`);
+    return fetchWithAuth(`${DOCS_URL}/${id}/preview`);
   },
 
   // Move to folder
   moveDocument: async (id: string, folderId: string | null): Promise<Document> => {
-    return fetchWithAuth(`${API_URL}/${id}/move`, {
+    return fetchWithAuth(`${DOCS_URL}/${id}/move`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ folderId }),
@@ -182,7 +184,7 @@ export const documentAPI = {
 
   // Bulk operations
   bulkOperation: async (operation: string, documentIds: string[], options: Record<string, any> = {}): Promise<{ success: number; failed: number }> => {
-    return fetchWithAuth(`${API_URL}/bulk`, {
+    return fetchWithAuth(`${DOCS_URL}/bulk`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ operation, documentIds, ...options }),
@@ -191,12 +193,12 @@ export const documentAPI = {
 
   // Get expiring documents
   getExpiringDocuments: async (days: number = 30): Promise<Document[]> => {
-    return fetchWithAuth(`${API_URL}/expiring?days=${days}`);
+    return fetchWithAuth(`${DOCS_URL}/expiring?days=${days}`);
   },
 
   // Get popular documents
   getPopularDocuments: async (sortBy: 'views' | 'downloads' | 'total' = 'total', limit: number = 10): Promise<Document[]> => {
-    return fetchWithAuth(`${API_URL}/popular?sortBy=${sortBy}&limit=${limit}`);
+    return fetchWithAuth(`${DOCS_URL}/popular?sortBy=${sortBy}&limit=${limit}`);
   },
 
   // Get document statistics
@@ -208,12 +210,12 @@ export const documentAPI = {
     mostViewed: Array<{ _id: string; name: string; viewCount: number }>;
     mostDownloaded: Array<{ _id: string; name: string; downloadCount: number }>;
   }> => {
-    return fetchWithAuth(`${API_URL}/stats`);
+    return fetchWithAuth(`${DOCS_URL}/stats`);
   },
 
   // Import document from URL (Google Drive, Dropbox, etc.)
   importFromUrl: async (url: string, folderId?: string, name?: string): Promise<Document> => {
-    return fetchWithAuth(`${API_URL}/import-url`, {
+    return fetchWithAuth(`${DOCS_URL}/import-url`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, folderId, name }),
@@ -230,7 +232,7 @@ export const documentAPI = {
     supportedFileTypes: string[];
     maxFileSize: string;
   }> => {
-    return fetchWithAuth(`${API_URL}/import-info`);
+    return fetchWithAuth(`${DOCS_URL}/import-info`);
   },
 };
 

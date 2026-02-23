@@ -1,4 +1,4 @@
-const API_URL = '/api/auth';
+n drojeimport { API_URL } from '../config';
 
 export interface ContactInfo {
   phone: string;
@@ -29,7 +29,7 @@ export interface AuthResponse {
 export const authAPI = {
   // Signup new user
   signup: async (name: string, email: string, password: string): Promise<AuthResponse> => {
-    const response = await fetch(`${API_URL}/signup`, {
+    const response = await fetch(`${API_URL}/auth/signup`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -48,7 +48,7 @@ export const authAPI = {
 
   // Login user
   login: async (email: string, password: string): Promise<AuthResponse> => {
-    const response = await fetch(`${API_URL}/login`, {
+    const response = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -67,7 +67,7 @@ export const authAPI = {
 
   // Get current user
   getMe: async (token: string): Promise<User> => {
-    const response = await fetch(`${API_URL}/me`, {
+    const response = await fetch(`${API_URL}/auth/me`, {
       method: 'GET',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -91,7 +91,7 @@ export const authAPI = {
     contactInfo?: ContactInfo;
     profilePicture?: string;
   }): Promise<User> => {
-    const response = await fetch(`${API_URL}/profile`, {
+    const response = await fetch(`${API_URL}/auth/profile`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -111,7 +111,7 @@ export const authAPI = {
 
   // Update password
   updatePassword: async (token: string, currentPassword: string, newPassword: string): Promise<{ message: string }> => {
-    const response = await fetch(`${API_URL}/password`, {
+    const response = await fetch(`${API_URL}/auth/password`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -145,7 +145,7 @@ export const removeAuthToken = () => {
 
 // Forgot password
 export const forgotPassword = async (email: string): Promise<{ message: string; resetUrl?: string }> => {
-  const response = await fetch(`${API_URL}/forgot-password`, {
+  const response = await fetch(`${API_URL}/auth/forgot-password`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -169,7 +169,7 @@ export const forgotPassword = async (email: string): Promise<{ message: string; 
 
 // Reset password
 export const resetPassword = async (token: string, email: string, password: string): Promise<{ message: string }> => {
-  const response = await fetch(`${API_URL}/reset-password`, {
+  const response = await fetch(`${API_URL}/auth/reset-password`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
