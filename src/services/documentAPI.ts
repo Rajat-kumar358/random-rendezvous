@@ -1,0 +1,246 @@
+const API_URL = '/api/documents';
+
+interface Document {
+  _id: string;
+  userId: string;
+  name: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  path: string;
+  folderId: string | null;
+  docType: string;
+  issueDate: string | null;
+  expiryDate: string | null;
+  notes: string;
+  tags: string[];
+  isFavorite: boolean;
+  isDeleted: boolean;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface GetDocumentsParams {
+  folderId?: string | null;
+  search?: string;
+  type?: string;
+  favorite?: boolean;
+  deleted?: boolean;
+  tags?: string;
+  page?: number;
+  limit?: number;
+}
+
+interface GetDocumentsResponse {
+  documents: Document[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+// Get auth token
+const getToken = (): string | null => {
+  return localStorage.getItem('token');
+};
+
+// Helper for fetch with auth
+const fetchWithAuth = async (url: string, options: RequestInit = {}) => {
+  const token = getToken();
+  if (!token) {
+    throw new Error('Not authenticated');
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      ...options.headers,
+      'Authorization': `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Request failed' }));
+    throw new Error(error.message || 'Request failed');
+  }
+
+  return response.json();
+};
+
+export const documentAPI = {
+  // Upload documents
+  upload: async (files: File[], folderId?: string): Promise<Document[]> => {
+    const formData = new FormData();
+    files.forEach(file => formData.append('files', file));
+    if (folderId) {
+      formData.append('folderId', folderId);
+    }
+
+    const token = getToken();
+    const response = await fetch(`${API_URL}/upload`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Upload failed' }));
+      throw new Error(error.message);
+    }
+
+    return response.json();
+  },
+
+  // Get all documents
+  getDocuments: async (params: GetDocumentsParams = {}): Promise<GetDocumentsResponse> => {
+    const queryParams = new URLSearchParams();
+    if (params.folderId !== undefined) queryParams.append('folderId', String(params.folderId));
+    if (params.search) queryParams.append('search', params.search);
+    if (params.type) queryParams.append('type', params.type);
+    if (params.favorite) queryParams.append('favorite', 'true');
+    if (params.deleted) queryParams.append('deleted', 'true');
+    if (params.tags) queryParams.append('tags', params.tags);
+    if (params.page) queryParams.append('page', String(params.page));
+    if (params.limit) queryParams.append('limit', String(params.limit));
+
+    return fetchWithAuth(`${API_URL}?${queryParams}`);
+  },
+
+  // Get single document
+  getDocument: async (id: string): Promise<Document> => {
+    return fetchWithAuth(`${API_URL}/${id}`);
+  },
+
+  // Update document
+  updateDocument: async (id: string, data: Partial<Document>): Promise<Document> => {
+    return fetchWithAuth(`${API_URL}/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  },
+
+  // Toggle favorite
+  toggleFavorite: async (id: string): Promise<Document> => {
+    return fetchWithAuth(`${API_URL}/${id}/favorite`, {
+      method: 'PUT',
+    });
+  },
+
+  // Delete document (move to trash)
+  deleteDocument: async (id: string): Promise<void> => {
+    await fetchWithAuth(`${API_URL}/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Restore document
+  restoreDocument: async (id: string): Promise<Document> => {
+    return fetchWithAuth(`${API_URL}/${id}/restore`, {
+      method: 'PUT',
+    });
+  },
+
+  // Permanently delete
+  permanentDelete: async (id: string): Promise<void> => {
+    await fetchWithAuth(`${API_URL}/${id}/permanent`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Download document
+  download: async (id: string): Promise<Blob> => {
+    const token = getToken();
+    const response = await fetch(`${API_URL}/${id}/download`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error('Download failed');
+    }
+
+    return response.blob();
+  },
+
+  // Get preview URL
+  getPreviewUrl: async (id: string): Promise<{ url: string; mimeType: string; name: string }> => {
+    return fetchWithAuth(`${API_URL}/${id}/preview`);
+  },
+
+  // Move to folder
+  moveDocument: async (id: string, folderId: string | null): Promise<Document> => {
+    return fetchWithAuth(`${API_URL}/${id}/move`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folderId }),
+    });
+  },
+
+  // Bulk operations
+  bulkOperation: async (operation: string, documentIds: string[], options: Record<string, any> = {}): Promise<{ success: number; failed: number }> => {
+    return fetchWithAuth(`${API_URL}/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operation, documentIds, ...options }),
+    });
+  },
+
+  // Get expiring documents
+  getExpiringDocuments: async (days: number = 30): Promise<Document[]> => {
+    return fetchWithAuth(`${API_URL}/expiring?days=${days}`);
+  },
+
+  // Get popular documents
+  getPopularDocuments: async (sortBy: 'views' | 'downloads' | 'total' = 'total', limit: number = 10): Promise<Document[]> => {
+    return fetchWithAuth(`${API_URL}/popular?sortBy=${sortBy}&limit=${limit}`);
+  },
+
+  // Get document statistics
+  getDocumentStats: async (): Promise<{
+    totalDocuments: number;
+    totalViews: number;
+    totalDownloads: number;
+    totalStorageUsed: number;
+    mostViewed: Array<{ _id: string; name: string; viewCount: number }>;
+    mostDownloaded: Array<{ _id: string; name: string; downloadCount: number }>;
+  }> => {
+    return fetchWithAuth(`${API_URL}/stats`);
+  },
+
+  // Import document from URL (Google Drive, Dropbox, etc.)
+  importFromUrl: async (url: string, folderId?: string, name?: string): Promise<Document> => {
+    return fetchWithAuth(`${API_URL}/import-url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, folderId, name }),
+    });
+  },
+
+  // Get import info (supported providers, file types)
+  getImportInfo: async (): Promise<{
+    supportedProviders: Array<{
+      name: string;
+      patterns: string[];
+      note: string;
+    }>;
+    supportedFileTypes: string[];
+    maxFileSize: string;
+  }> => {
+    return fetchWithAuth(`${API_URL}/import-info`);
+  },
+};
+
+// Extend Document interface to include new fields
+export interface DocumentWithStats extends Document {
+  viewCount: number;
+  downloadCount: number;
+  lastViewedAt: string | null;
+  lastDownloadedAt: string | null;
+  totalEngagement?: number;
+}
+
+export type { Document, GetDocumentsParams, GetDocumentsResponse };
