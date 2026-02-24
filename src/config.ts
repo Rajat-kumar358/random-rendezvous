@@ -7,13 +7,16 @@ const getBaseUrl = () => {
     return import.meta.env.VITE_API_URL;
   }
   
-  // For Vercel production, use the current window location
-  if (typeof window !== 'undefined' && window.location.origin) {
-    return window.location.origin;
+  // Check if we're in production (Vercel)
+  if (import.meta.env.PROD) {
+    // In production, use the current window location
+    if (typeof window !== 'undefined') {
+      return window.location.origin;
+    }
   }
   
   // Default to localhost for development
-  return '';
+  return 'http://localhost:5173';
 };
 
 export const API_BASE_URL = getBaseUrl();
