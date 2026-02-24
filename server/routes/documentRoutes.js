@@ -21,6 +21,10 @@ import {
   getExpiringDocuments,
   getPopularDocuments,
   getDocumentStats,
+  generateQRCode,
+  setDocumentPassword,
+  verifyDocumentPassword,
+  reorderDocuments,
 } from '../controllers/documentController.js';
 import {
   importFromUrl,
@@ -86,6 +90,15 @@ router.get('/:id/file', getFile);
 // Download document
 router.get('/:id/download', downloadDocument);
 
+// Generate QR code
+router.get('/:id/qrcode', generateQRCode);
+
+// Set document password
+router.put('/:id/password', setDocumentPassword);
+
+// Verify document password
+router.post('/:id/verify-password', verifyDocumentPassword);
+
 // Update document
 router.put('/:id', updateDocument);
 
@@ -106,6 +119,9 @@ router.delete('/:id/permanent', permanentDeleteDocument);
 
 // Bulk operations
 router.post('/bulk', bulkOperation);
+
+// Reorder documents (drag & drop)
+router.put('/reorder', reorderDocuments);
 
 // Cloud import routes
 router.post('/import-url', importFromUrl);

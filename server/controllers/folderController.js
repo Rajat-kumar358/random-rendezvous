@@ -1,6 +1,8 @@
 import Folder from '../models/Folder.js';
 import Document from '../models/Document.js';
 import ActivityLog from '../models/ActivityLog.js';
+import User from '../models/User.js';
+import bcrypt from 'bcryptjs';
 
 // Helper to log activity
 const logActivity = async (userId, action, folderId = null, details = '') => {
@@ -52,7 +54,7 @@ export const getFolders = async (req, res) => {
       query.parentId = null;
     }
 
-    const folders = await Folder.find(query).sort({ isPinned: -1, name: 1 });
+    const folders = await Folder.find(query).sort({ isPinned: -1, sortOrder: 1, name: 1 });
 
     res.json(folders);
   } catch (error) {
@@ -361,6 +363,201 @@ export const permanentDeleteFolder = async (req, res) => {
     await logActivity(req.user._id, 'delete', folder._id, `Permanently deleted folder: ${folder.name}`);
 
     res.json({ message: 'Folder permanently deleted' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Set password protection on folder
+// @route   PUT /api/folders/:id/password
+// @access  Private
+export const setPassword = async (req, res) => {
+  try {
+    const { password, isPasswordProtected } = req.body;
+
+    const folder = await Folder.findOne({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
+
+    if (!folder) {
+      return res.status(404).json({ message: 'Folder not found' });
+    }
+
+    if (isPasswordProtected && password) {
+      // Hash the password and enable protection
+      const salt = await bcrypt.genSalt(10);
+      folder.passwordHash = await bcrypt.hash(password, salt);
+      folder.isPasswordProtected = true;
+    } else {
+      // Remove password protection
+      folder.passwordHash = null;
+      folder.isPasswordProtected = false;
+    }
+
+    await folder.save();
+
+    await logActivity(req.user._id, 'update', folder._id, 
+      isPasswordProtected ? 'Enabled password protection' : 'Disabled password protection');
+
+    res.json(folder);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Verify folder password
+// @route   POST /api/folders/:id/verify-password
+// @access  Private
+export const verifyPassword = async (req, res) => {
+  try {
+    const { password } = req.body;
+
+    const folder = await Folder.findOne({
+      _id: req.params.id,
+    });
+
+    if (!folder) {
+      return res.status(404).json({ message: 'Folder not found' });
+    }
+
+    if (!folder.isPasswordProtected) {
+      return res.json({ valid: true });
+    }
+
+    const isValid = await bcrypt.compare(password, folder.passwordHash);
+    res.json({ valid: isValid });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Set folder permissions
+// @route   PUT /api/folders/:id/permissions
+// @access  Private
+export const setPermissions = async (req, res) => {
+  try {
+    const { permissions } = req.body;
+
+    const folder = await Folder.findOne({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
+
+    if (!folder) {
+      return res.status(404).json({ message: 'Folder not found' });
+    }
+
+    folder.permissions = permissions;
+    await folder.save();
+
+    await logActivity(req.user._id, 'update', folder._id, `Set permissions to: ${permissions}`);
+
+    res.json(folder);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Reorder folders (drag & drop)
+// @route   PUT /api/folders/reorder
+// @access  Private
+export const reorderFolders = async (req, res) => {
+  try {
+    const { folderIds } = req.body;
+
+    // Update sort order for each folder
+    for (let i = 0; i < folderIds.length; i++) {
+      await Folder.findOneAndUpdate(
+        { _id: folderIds[i], userId: req.user._id },
+        { sortOrder: i }
+      );
+    }
+
+    res.json({ message: 'Folders reordered' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Share folder with another user
+// @route   POST /api/folders/:id/share
+// @access  Private
+export const shareFolder = async (req, res) => {
+  try {
+    const { email, permission } = req.body;
+
+    // Find user by email
+    const sharedUser = await User.findOne({ email });
+    if (!sharedUser) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const folder = await Folder.findOne({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
+
+    if (!folder) {
+      return res.status(404).json({ message: 'Folder not found' });
+    }
+
+    // Check if already shared with this user
+    const existingShare = folder.sharedWith.find(
+      s => String(s.userId) === String(sharedUser._id)
+    );
+
+    if (existingShare) {
+      // Update existing share
+      existingShare.permission = permission;
+    } else {
+      // Add new share
+      folder.sharedWith.push({
+        userId: sharedUser._id,
+        permission,
+      });
+    }
+
+    await folder.save();
+
+    await logActivity(req.user._id, 'share', folder._id, `Shared folder with ${email}`);
+
+    res.json(folder);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Remove user access from folder
+// @route   DELETE /api/folders/:id/share/:userId
+// @access  Private
+export const removeShare = async (req, res) => {
+  try {
+    const folder = await Folder.findOne({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
+
+    if (!folder) {
+      return res.status(404).json({ message: 'Folder not found' });
+    }
+
+    // Remove user from sharedWith
+    folder.sharedWith = folder.sharedWith.filter(
+      s => String(s.userId) !== req.params.userId
+    );
+
+    await folder.save();
+
+    await logActivity(req.user._id, 'share', folder._id, 'Removed user access');
+
+    res.json(folder);
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: error.message });

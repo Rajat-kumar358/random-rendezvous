@@ -100,6 +100,20 @@ const documentSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  // Password protection
+  isPasswordProtected: {
+    type: Boolean,
+    default: false,
+  },
+  passwordHash: {
+    type: String,
+    default: null,
+  },
+  // Sort order for drag & drop
+  sortOrder: {
+    type: Number,
+    default: 0,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

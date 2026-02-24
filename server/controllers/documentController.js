@@ -5,6 +5,8 @@ import ActivityLog from '../models/ActivityLog.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import QRCode from 'qrcode';
+import bcrypt from 'bcryptjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -648,6 +650,147 @@ export const getDocumentStats = async (req, res) => {
       mostViewed,
       mostDownloaded,
     });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Generate QR code for document
+// @route   GET /api/documents/:id/qrcode
+// @access  Private
+export const generateQRCode = async (req, res) => {
+  try {
+    const document = await Document.findOne({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
+
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    // Get base URL from environment or use default
+    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const documentUrl = `${baseUrl}/dashboard?doc=${document._id}`;
+
+    // Generate QR code as data URL
+    const qrCodeDataUrl = await QRCode.toDataURL(documentUrl, {
+      width: 300,
+      margin: 2,
+      color: {
+        dark: '#000000',
+        light: '#ffffff',
+      },
+    });
+
+    res.json({
+      qrCode: qrCodeDataUrl,
+      documentUrl,
+      documentName: document.name,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Set password protection on document
+// @route   PUT /api/documents/:id/password
+// @access  Private
+export const setDocumentPassword = async (req, res) => {
+  try {
+    const { password, enable } = req.body;
+
+    const document = await Document.findOne({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
+
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    if (enable === false) {
+      // Remove password protection
+      document.isPasswordProtected = false;
+      document.passwordHash = null;
+    } else if (password) {
+      // Set password
+      const salt = await bcrypt.genSalt(10);
+      document.passwordHash = await bcrypt.hash(password, salt);
+      document.isPasswordProtected = true;
+    }
+
+    await document.save();
+
+    res.json({ 
+      isPasswordProtected: document.isPasswordProtected,
+      message: document.isPasswordProtected ? 'Password protection enabled' : 'Password protection removed'
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Verify document password
+// @route   POST /api/documents/:id/verify-password
+// @access  Private
+export const verifyDocumentPassword = async (req, res) => {
+  try {
+    const { password } = req.body;
+
+    const document = await Document.findOne({
+      _id: req.params.id,
+    });
+
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    if (!document.isPasswordProtected) {
+      return res.status(400).json({ message: 'Document is not password protected' });
+    }
+
+    const isMatch = await bcrypt.compare(password, document.passwordHash);
+    
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Incorrect password' });
+    }
+
+    // Log activity
+    await logActivity(document.userId, 'view', document._id, null, 'Viewed password protected document');
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Reorder documents (drag & drop)
+// @route   PUT /api/documents/reorder
+// @access  Private
+export const reorderDocuments = async (req, res) => {
+  try {
+    const { documentIds, folderId } = req.body;
+
+    if (!documentIds || !Array.isArray(documentIds)) {
+      return res.status(400).json({ message: 'Document IDs required' });
+    }
+
+    const userId = req.user._id;
+
+    // Update sort order for each document
+    for (let i = 0; i < documentIds.length; i++) {
+      await Document.findOneAndUpdate(
+        { _id: documentIds[i], userId },
+        { sortOrder: i }
+      );
+    }
+
+    res.json({ message: 'Documents reordered' });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: error.message });
