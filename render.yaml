@@ -3,10 +3,11 @@ services:
     name: docvault-server
     env: node
     region: oregon
-    buildCommand: cd server && npm install
-    startCommand: cd server && node server.js
+    rootDirectory: secure-document-hub/server
+    buildCommand: npm install
+    startCommand: node server.js
     envVars:
-      - key: MONGO_URI
+      - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET
         sync: false
@@ -16,3 +17,5 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
+      - key: PORT
+        value: 5000
